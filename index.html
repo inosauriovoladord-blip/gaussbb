@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>⚡ GAUSS-JORDAN 3x4 ⚡</title>
+    <style>
+        /* Estilos mínimos para legibilidad - puedes borrar esto si quieres HTML totalmente pelón */
+        body { background: #0a0f1e; color: #0ff; font-family: monospace; padding: 2rem; max-width: 1000px; margin: auto; }
+        input, button { background: #1a1f2e; border: 1px solid cyan; color: cyan; padding: 0.5rem; font-size: 1rem; border-radius: 8px; }
+        button { cursor: pointer; background: #0a0f1e; }
+        button:hover { background: cyan; color: black; }
+        .resultado { background: #010a14; border-left: 4px solid cyan; padding: 1rem; margin-top: 1.5rem; overflow-x: auto; }
+        .paso { border-bottom: 1px dotted #0ff3; padding: 0.5rem 0; }
+        .matrix-step { background: #0ff1; padding: 0.5rem; margin: 0.5rem 0; font-family: monospace; white-space: pre; overflow-x: auto; }
+        .ejemplos { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 1rem 0; }
+        .ejemplo { background: #0ff1; border: 1px solid cyan; border-radius: 20px; padding: 0.2rem 0.8rem; cursor: pointer; }
+        .firma { text-align: right; margin-top: 2rem; border-top: 1px solid cyan; padding-top: 0.5rem; font-size: 0.8rem; }
+        .matrix-row { display: flex; gap: 0.5rem; align-items: center; justify-content: center; margin-bottom: 0.5rem; flex-wrap: wrap; }
+        .matrix-row input { width: 70px; text-align: center; }
+        .igual { font-size: 1.5rem; font-weight: bold; margin: 0 0.5rem; }
+        @media (max-width: 700px) { .matrix-row input { width: 55px; } .igual { font-size: 1.2rem; } }
+<link rel="stylesheet" href="estilos.css">
+    </style>
+</head>
+<body>
+
+<h2>📊 GAUSS-JORDAN 3x4</h2>
+<p>Ingresa los coeficientes del sistema 3x3 con términos independientes</p>
+
+<div id="matrix-input">
+    <div class="matrix-row">
+        <input type="number" id="a11" value="2" step="1"> x +
+        <input type="number" id="a12" value="1" step="1"> y +
+        <input type="number" id="a13" value="-1" step="1"> z
+        <span class="igual">=</span>
+        <input type="number" id="b1" value="8" step="1">
+    </div>
+    <div class="matrix-row">
+        <input type="number" id="a21" value="-3" step="1"> x +
+        <input type="number" id="a22" value="-1" step="1"> y +
+        <input type="number" id="a23" value="2" step="1"> z
+        <span class="igual">=</span>
+        <input type="number" id="b2" value="-11" step="1">
+    </div>
+    <div class="matrix-row">
+        <input type="number" id="a31" value="-2" step="1"> x +
+        <input type="number" id="a32" value="1" step="1"> y +
+        <input type="number" id="a33" value="2" step="1"> z
+        <span class="igual">=</span>
+        <input type="number" id="b3" value="-3" step="1">
+    </div>
+</div>
+
+<div class="ejemplos">
+    <span>🎯 Ejemplos:</span>
+    <div class="ejemplo" data-example="1">Ejemplo 1: 2x+y-z=8, -3x-y+2z=-11, -2x+y+2z=-3</div>
+    <div class="ejemplo" data-example="2">Ejemplo 2: x+y+z=6, 2x-y+z=3, x+2y-z=3</div>
+    <div class="ejemplo" data-example="3">Ejemplo 3: x+2y+3z=14, 2x+y+2z=10, 3x+2y+z=10</div>
+    <div class="ejemplo" data-example="4">Ejemplo 4: 2x+3y-z=5, 4x+4y-3z=3, -2x+3y-z=1</div>
+</div>
+
+<div style="text-align: center; margin: 1rem 0;">
+    <button id="resolverBtn">🔧 RESOLVER POR GAUSS-JORDAN 🔧</button>
+</div>
+
+<div id="resultado" class="resultado">
+    ✨ Ingresa los coeficientes y presiona resolver... ✨
+</div>
+
+<div class="firma">Daniel Espinoza Elías 6to C</div>
+
+<script>
+    // ========== GAUSS-JORDAN CON FRACCIONES EXACTAS ==========
+    
+    // MCD para simplificar fracciones
+    function mcd(a, b) {
+        a = Math.abs(a);
+        b = Math.abs(b);
+        while (b !== 0) { let t = b; b = a % b; a = t; }
+        return a;
+    }
+    
+    function simplificarFraccion(num, den) {
+        if (num === 0) return "0";
+        let divisor = mcd(num, den);
+        num /= divisor;
+        den /= divisor;
+        if (den === 1) return `${num}`;
+        if (den === -1) return `${-num}`;
+        if (den < 0) { num = -num; den = -den; }
+        return `${num}/${den}`;
+    }
+    
+    // Clase Fraccion
+    class Fraccion {
+        constructor(num, den = 1) {
+            if (den === 0) throw new Error("Denominador no puede ser 0");
+            this.num = num;
+            this.den = den;
+            this.simplificar();
+        }
+        
+        simplificar() {
+            if (this.num === 0) { this.den = 1; return; }
+            let divisor = mcd(this.num, this.den);
+            this.num /= divisor;
+            this.den /= divisor;
+            if (this.den < 0) { this.num = -this.num; this.den = -this.den; }
+        }
+        
+        sumar(f) {
+            let nuevoNum = this.num * f.den + f.num * this.den;
+            let nuevoDen = this.den * f.den;
+            return new Fraccion(nuevoNum, nuevoDen);
+        }
+        
+        restar(f) {
+            let nuevoNum = this.num * f.den - f.num * this.den;
+            let nuevoDen = this.den * f.den;
+            return new Fraccion(nuevoNum, nuevoDen);
+        }
+        
+        multiplicar(f) {
+            let nuevoNum = this.num * f.num;
+            let nuevoDen = this.den * f.den;
+            return new Fraccion(nuevoNum, nuevoDen);
+        }
+        
+        dividir(f) {
+            let nuevoNum = this.num * f.den;
+            let nuevoDen = this.den * f.num;
+            return new Fraccion(nuevoNum, nuevoDen);
+        }
+        
+        igual(f) { return this.num === f.num && this.den === f.den; }
+        esCero() { return this.num === 0; }
+        
+        toString() {
+            if (this.num === 0) return "0";
+            if (this.den === 1) return `${this.num}`;
+            return `${this.num}/${this.den}`;
+        }
+    }
+    
+    function leerMatriz() {
+        return [
+            [new Fraccion(parseFloat(document.getElementById('a11').value)), new Fraccion(parseFloat(document.getElementById('a12').value)), new Fraccion(parseFloat(document.getElementById('a13').value)), new Fraccion(parseFloat(document.getElementById('b1').value))],
+            [new Fraccion(parseFloat(document.getElementById('a21').value)), new Fraccion(parseFloat(document.getElementById('a22').value)), new Fraccion(parseFloat(document.getElementById('a23').value)), new Fraccion(parseFloat(document.getElementById('b2').value))],
+            [new Fraccion(parseFloat(document.getElementById('a31').value)), new Fraccion(parseFloat(document.getElementById('a32').value)), new Fraccion(parseFloat(document.getElementById('a33').value)), new Fraccion(parseFloat(document.getElementById('b3').value))]
+        ];
+    }
+    
+    function matrizToString(matriz) {
+        let str = "";
+        for (let i = 0; i < matriz.length; i++) {
+            str += "  │ ";
+            for (let j = 0; j < matriz[i].length; j++) {
+                let val = matriz[i][j].toString();
+                str += val.padStart(10, ' ');
+                if (j === matriz[i].length - 2) str += " │ ";
+            }
+            str += " │\n";
+        }
+        return str;
+    }
+    
+    function gaussJordan(matrizOriginal) {
+        let pasos = [];
+        let M = matrizOriginal.map(row => row.map(cell => new Fraccion(cell.num, cell.den)));
+        
+        pasos.push(`📌 MATRIZ AUMENTADA INICIAL:`);
+        pasos.push(`\n${matrizToString(M)}`);
+        
+        for (let col = 0; col < 3; col++) {
+            // Buscar pivote
+            let pivoteFila = -1;
+            for (let i = col; i < 3; i++) {
+                if (!M[i][col].esCero()) { pivoteFila = i; break; }
+            }
+            
+            if (pivoteFila === -1) {
+                pasos.push(`⚠️ No hay pivote en la columna ${col+1}.`);
+                continue;
+            }
+            
+            // Intercambiar filas
+            if (pivoteFila !== col) {
+                [M[col], M[pivoteFila]] = [M[pivoteFila], M[col]];
+                pasos.push(`🔄 Intercambiamos F${col+1} ↔ F${pivoteFila+1}:`);
+                pasos.push(`${matrizToString(M)}`);
+            }
+            
+            // Normalizar fila pivote
+            let pivote = M[col][col];
+            if (!pivote.igual(new Fraccion(1))) {
+                for (let j = col; j < 4; j++) {
+                    M[col][j] = M[col][j].dividir(pivote);
+                }
+                pasos.push(`📐 Normalizamos F${col+1} (÷ ${pivote.toString()}):`);
+                pasos.push(`${matrizToString(M)}`);
+            }
+            
+            // Eliminar en las otras filas
+            for (let i = 0; i < 3; i++) {
+                if (i !== col && !M[i][col].esCero()) {
+                    let factor = M[i][col];
+                    for (let j = col; j < 4; j++) {
+                        M[i][j] = M[i][j].restar(factor.multiplicar(M[col][j]));
+                    }
+                    pasos.push(`✖️ F${i+1} ← F${i+1} - (${factor.toString()})·F${col+1}:`);
+                    pasos.push(`${matrizToString(M)}`);
+                }
+            }
+        }
+        
+        // Verificar consistencia
+        let esConsistente = true;
+        let solucion = [];
+        for (let i = 0; i < 3; i++) {
+            let todosCeros = true;
+            for (let j = 0; j < 3; j++) {
+                if (!M[i][j].esCero()) { todosCeros = false; break; }
+            }
+            if (todosCeros && !M[i][3].esCero()) {
+                esConsistente = false;
+                break;
+            }
+            solucion.push(M[i][3]);
+        }
+        
+        pasos.push(`✨✨ MATRIZ ESCALONADA REDUCIDA FINAL ✨✨`);
+        pasos.push(`${matrizToString(M)}`);
+        
+        if (!esConsistente) {
+            pasos.push(`❌ EL SISTEMA ES INCONSISTENTE (No tiene solución)`);
+            return { pasos, solucion: null, consistente: false };
+        }
+        
+        // Verificar infinitas soluciones
+        let tieneInfinitas = false;
+        for (let i = 0; i < 3; i++) {
+            let tienePivote = false;
+            for (let j = 0; j < 3; j++) {
+                if (!M[i][j].esCero()) { tienePivote = true; break; }
+            }
+            if (!tienePivote && M[i][3].esCero()) { tieneInfinitas = true; }
+        }
+        
+        if (tieneInfinitas) {
+            pasos.push(`⚠️ EL SISTEMA TIENE INFINITAS SOLUCIONES`);
+            return { pasos, solucion: null, consistente: true, infinitas: true };
+        }
+        
+        pasos.push(`✅ SOLUCIÓN ÚNICA:`);
+        pasos.push(`   x = ${solucion[0].toString()}`);
+        pasos.push(`   y = ${solucion[1].toString()}`);
+        pasos.push(`   z = ${solucion[2].toString()}`);
+        
+        return { pasos, solucion, consistente: true, infinitas: false };
+    }
+    
+    function renderizarResultado(resultado) {
+        const container = document.getElementById('resultado');
+        let html = `<div><strong>🔍 PROCESO DE GAUSS-JORDAN:</strong></div>`;
+        
+        for (let i = 0; i < resultado.pasos.length; i++) {
+            let paso = resultado.pasos[i];
+            if (paso.includes("│")) {
+                html += `<div class="matrix-step">${paso.replace(/\n/g, '<br>')}</div>`;
+            } else {
+                html += `<div class="paso">${paso}</div>`;
+            }
+        }
+        
+        if (resultado.consistente && !resultado.infinitas && resultado.solucion) {
+            html += `<div style="margin-top: 1rem; padding-top: 1rem; border-top: 2px solid cyan;">
+                        🧨 <strong>SOLUCIÓN:</strong> x = ${resultado.solucion[0].toString()}, y = ${resultado.solucion[1].toString()}, z = ${resultado.solucion[2].toString()} 🧨
+                     </div>`;
+        } else if (resultado.infinitas) {
+            html += `<div style="margin-top: 1rem; padding-top: 1rem; border-top: 2px solid cyan;">
+                        ⚠️ <strong>EL SISTEMA TIENE INFINITAS SOLUCIONES</strong> ⚠️
+                     </div>`;
+        } else if (!resultado.consistente) {
+            html += `<div style="margin-top: 1rem; padding-top: 1rem; border-top: 2px solid #ff6a6a;">
+                        ❌ <strong>EL SISTEMA NO TIENE SOLUCIÓN (INCONSISTENTE)</strong> ❌
+                     </div>`;
+        }
+        
+        container.innerHTML = html;
+    }
+    
+    function resolverSistema() {
+        let matriz = leerMatriz();
+        let resultado = gaussJordan(matriz);
+        renderizarResultado(resultado);
+    }
+    
+    function cargarEjemplo(ejemplo) {
+        if (ejemplo === 1) {
+            document.getElementById('a11').value = 2; document.getElementById('a12').value = 1; document.getElementById('a13').value = -1; document.getElementById('b1').value = 8;
+            document.getElementById('a21').value = -3; document.getElementById('a22').value = -1; document.getElementById('a23').value = 2; document.getElementById('b2').value = -11;
+            document.getElementById('a31').value = -2; document.getElementById('a32').value = 1; document.getElementById('a33').value = 2; document.getElementById('b3').value = -3;
+        } else if (ejemplo === 2) {
+            document.getElementById('a11').value = 1; document.getElementById('a12').value = 1; document.getElementById('a13').value = 1; document.getElementById('b1').value = 6;
+            document.getElementById('a21').value = 2; document.getElementById('a22').value = -1; document.getElementById('a23').value = 1; document.getElementById('b2').value = 3;
+            document.getElementById('a31').value = 1; document.getElementById('a32').value = 2; document.getElementById('a33').value = -1; document.getElementById('b3').value = 3;
+        } else if (ejemplo === 3) {
+            document.getElementById('a11').value = 1; document.getElementById('a12').value = 2; document.getElementById('a13').value = 3; document.getElementById('b1').value = 14;
+            document.getElementById('a21').value = 2; document.getElementById('a22').value = 1; document.getElementById('a23').value = 2; document.getElementById('b2').value = 10;
+            document.getElementById('a31').value = 3; document.getElementById('a32').value = 2; document.getElementById('a33').value = 1; document.getElementById('b3').value = 10;
+        } else if (ejemplo === 4) {
+            document.getElementById('a11').value = 2; document.getElementById('a12').value = 3; document.getElementById('a13').value = -1; document.getElementById('b1').value = 5;
+            document.getElementById('a21').value = 4; document.getElementById('a22').value = 4; document.getElementById('a23').value = -3; document.getElementById('b2').value = 3;
+            document.getElementById('a31').value = -2; document.getElementById('a32').value = 3; document.getElementById('a33').value = -1; document.getElementById('b3').value = 1;
+        }
+        resolverSistema();
+    }
+    
+    document.getElementById('resolverBtn').addEventListener('click', resolverSistema);
+    
+    document.querySelectorAll('.ejemplo').forEach(btn => {
+        btn.addEventListener('click', () => {
+            let ejemplo = parseInt(btn.getAttribute('data-example'));
+            cargarEjemplo(ejemplo);
+        });
+    });
+    
+    window.addEventListener('load', resolverSistema);
+</script>
+</body>
+</html>
